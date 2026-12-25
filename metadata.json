@@ -1,0 +1,6 @@
+{
+  "name": "FACES — Museum Garden",
+  "description": "A golden-hour 3D museum garden room featuring a floating CD jewel case for FACES that opens into a full-screen music film.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

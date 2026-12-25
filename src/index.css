@@ -1,0 +1,30 @@
+@import "tailwindcss";
+
+@layer base {
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background-color: #14100d;
+    color: #efe5d4;
+    font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+}
+
+.font-stencil {
+  font-family: "Big Shoulders Stencil Display", Impact, sans-serif;
+}
+
+.font-roman {
+  font-family: "Cinzel", Georgia, serif;
+}
+
+.font-label {
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+}
