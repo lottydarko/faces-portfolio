@@ -2,11 +2,15 @@ import * as THREE from 'three';
 import type { PortfolioPiece } from './portfolioData';
 import {
   createBacklinerTexture,
+  createBronzeRoughnessTexture,
   createDiscLabelTexture,
+  createDiscMicroTextures,
   createDiscSurfaceTexture,
   createLeatherTextures,
   createPieceArtworkTexture,
+  createPrintPaperTextures,
   createStickerTexture,
+  createTrayGrooveTextures,
   hydrateTextureSlot,
 } from './textures';
 
@@ -64,12 +68,25 @@ export function createJewelCase(
 
   const backlinerTex = createBacklinerTexture(maxAnisotropy);
   const discSurfaceTex = sharedDiscSurface || createDiscSurfaceTexture(maxAnisotropy);
+  const discMicro = createDiscMicroTextures(maxAnisotropy);
   const discLabelTex = createDiscLabelTexture(piece.title, maxAnisotropy);
+  const paperMaps = createPrintPaperTextures(maxAnisotropy);
+  const trayMaps = createTrayGrooveTextures(maxAnisotropy);
+  const bronzeRough = createBronzeRoughnessTexture(maxAnisotropy);
   const stickerTex = piece.sticker ? createStickerTexture(piece.sticker, maxAnisotropy) : null;
   const leatherMaps = createLeatherTextures(maxAnisotropy, 'Leather030');
   textures.push(
     backlinerTex,
+    discMicro.bumpMap,
+    discMicro.roughnessMap,
     discLabelTex,
+    paperMaps.bumpMap,
+    paperMaps.roughnessMap,
+    paperMaps.aoMap,
+    trayMaps.colorMap,
+    trayMaps.bumpMap,
+    trayMaps.roughnessMap,
+    bronzeRough,
     leatherMaps.colorMap,
     leatherMaps.bumpMap,
     leatherMaps.roughnessMap,
@@ -80,85 +97,95 @@ export function createJewelCase(
 
   const clearRailMat = trackMat(
     new THREE.MeshPhysicalMaterial({
-      color: 0xfbf7f0,
-      metalness: 0.05,
-      roughness: 0.06,
+      color: 0xd9e1eb,
+      metalness: 0.04,
+      roughness: 0.045,
       ior: 1.58,
       transparent: true,
-      opacity: 0.36,
+      opacity: 0.25,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.04,
-      envMapIntensity: 1.85,
+      clearcoatRoughness: 0.03,
+      envMapIntensity: 2.35,
       depthWrite: false,
     }),
   );
 
   const frontLidPaneMat = trackMat(
     new THREE.MeshPhysicalMaterial({
-      color: 0xffffff,
+      color: 0xeaf0f7,
       metalness: 0.02,
-      roughness: 0.18,
+      roughness: 0.06,
       ior: 1.54,
       transparent: true,
-      opacity: 0.075,
-      clearcoat: 0.3,
-      clearcoatRoughness: 0.28,
-      envMapIntensity: 0.55,
+      opacity: 0.042,
+      clearcoat: 0.85,
+      clearcoatRoughness: 0.06,
+      envMapIntensity: 1.25,
       depthWrite: false,
     }),
   );
 
   const edgeLineMat = trackMat(
     new THREE.LineBasicMaterial({
-      color: 0xfff3de,
+      color: 0xe9eef6,
       transparent: true,
-      opacity: 0.42,
+      opacity: 0.32,
     }),
   );
 
   const spineRibMat = trackMat(
     new THREE.MeshPhysicalMaterial({
-      color: 0xf3ece0,
+      color: 0xd6dfe8,
       metalness: 0.04,
-      roughness: 0.24,
+      roughness: 0.14,
       transparent: true,
-      opacity: 0.44,
-      clearcoat: 0.9,
-      clearcoatRoughness: 0.12,
-      envMapIntensity: 1.4,
+      opacity: 0.34,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.06,
+      envMapIntensity: 1.85,
       depthWrite: false,
     }),
   );
 
   const trayMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0x161413,
-      roughness: 0.42,
-      metalness: 0.12,
-      envMapIntensity: 0.95,
+    new THREE.MeshPhysicalMaterial({
+      map: trayMaps.colorMap,
+      bumpMap: trayMaps.bumpMap,
+      bumpScale: 0.008,
+      roughnessMap: trayMaps.roughnessMap,
+      color: 0xffffff,
+      roughness: 0.56,
+      metalness: 0.14,
+      clearcoat: 0.12,
+      clearcoatRoughness: 0.45,
+      envMapIntensity: 0.9,
     }),
   );
 
-  // Pebbled Italian leather spine collector wrap & bronze clasp pin
+  // Pebbled Italian leather spine collector wrap & brushed bronze clasps
   const leatherSpineMat = trackMat(
-    new THREE.MeshStandardMaterial({
+    new THREE.MeshPhysicalMaterial({
       map: leatherMaps.colorMap,
       bumpMap: leatherMaps.bumpMap,
-      bumpScale: 0.012,
+      bumpScale: 0.018,
       roughnessMap: leatherMaps.roughnessMap,
-      roughness: 0.78,
+      roughness: 0.72,
       metalness: 0.04,
-      envMapIntensity: 0.75,
+      clearcoat: 0.14,
+      clearcoatRoughness: 0.48,
+      envMapIntensity: 0.85,
     }),
   );
   hydrateTextureSlot(leatherSpineMat, 'Leather030', [1, 4], maxAnisotropy);
 
   const bronzeTrimMat = trackMat(
-    new THREE.MeshStandardMaterial({
+    new THREE.MeshPhysicalMaterial({
       color: 0xb08d57,
       metalness: 1.0,
-      roughness: 0.28,
-      envMapIntensity: 1.5,
+      roughness: 0.24,
+      roughnessMap: bronzeRough,
+      anisotropy: 0.7,
+      envMapIntensity: 1.65,
     }),
   );
 
@@ -286,13 +313,20 @@ export function createJewelCase(
   spindleHub.position.set(coverCenterX, 0, -0.009);
   body.add(spindleHub);
 
-  // 5. Front cover insert booklet (1.20 x 1.20)
+  // 5. Front cover insert booklet (1.20 x 1.20) on satin litho paper with recessed edge AO
   const coverMat = trackMat(
-    new THREE.MeshStandardMaterial({
+    new THREE.MeshPhysicalMaterial({
       map: coverTexture,
-      roughness: 0.78,
+      bumpMap: paperMaps.bumpMap,
+      bumpScale: 0.004,
+      roughnessMap: paperMaps.roughnessMap,
+      aoMap: paperMaps.aoMap,
+      aoMapIntensity: 0.36,
+      roughness: 0.46,
       metalness: 0.0,
-      envMapIntensity: 0.24,
+      clearcoat: 0.2,
+      clearcoatRoughness: 0.36,
+      envMapIntensity: 0.42,
     }),
   );
   const coverBackMat = trackMat(
@@ -303,10 +337,9 @@ export function createJewelCase(
     }),
   );
 
-  const coverMesh = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(1.20, 1.20)),
-    coverMat,
-  );
+  const coverGeo = trackGeo(new THREE.PlaneGeometry(1.20, 1.20));
+  coverGeo.setAttribute('uv2', coverGeo.attributes.uv);
+  const coverMesh = new THREE.Mesh(coverGeo, coverMat);
   coverMesh.position.set(coverCenterX, 0, 0.033);
   coverMesh.castShadow = true;
   coverMesh.receiveShadow = true;
@@ -388,16 +421,19 @@ export function createJewelCase(
   const discMirrorMat = trackMat(
     new THREE.MeshPhysicalMaterial({
       map: discSurfaceTex,
+      bumpMap: discMicro.bumpMap,
+      bumpScale: 0.0028,
+      roughnessMap: discMicro.roughnessMap,
       color: 0xffffff,
-      metalness: 0.92,
-      roughness: 0.1,
+      metalness: 0.96,
+      roughness: 0.11,
       iridescence: 1.0,
-      iridescenceIOR: 1.42,
-      iridescenceThicknessMinimum: 160,
-      iridescenceThicknessMaximum: 620,
+      iridescenceIOR: 1.38,
+      iridescenceThicknessMinimum: 140,
+      iridescenceThicknessMaximum: 560,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.05,
-      envMapIntensity: 1.85,
+      clearcoatRoughness: 0.04,
+      envMapIntensity: 2.1,
       side: THREE.DoubleSide,
     }),
   );
@@ -414,6 +450,13 @@ export function createJewelCase(
   dataBack.position.z = -0.0066;
   dataBack.rotation.y = Math.PI;
   discGroup.add(dataBack);
+
+  const mirrorBandRing = new THREE.Mesh(
+    trackGeo(new THREE.RingGeometry(0.184, 0.205, 64)),
+    bronzeTrimMat,
+  );
+  mirrorBandRing.position.z = 0.0072;
+  discGroup.add(mirrorBandRing);
 
   const labelMat = trackMat(
     new THREE.MeshStandardMaterial({
@@ -463,10 +506,10 @@ export function createJewelCase(
       m.depthWrite = g < 0.08;
     }
 
-    clearRailMat.opacity = 0.36 * shellScale;
-    spineRibMat.opacity = 0.44 * shellScale;
-    frontLidPaneMat.opacity = 0.075 * lidAlpha * shellScale;
-    edgeLineMat.opacity = 0.42 * lidAlpha * shellScale;
+    clearRailMat.opacity = 0.25 * shellScale;
+    spineRibMat.opacity = 0.34 * shellScale;
+    frontLidPaneMat.opacity = 0.042 * lidAlpha * shellScale;
+    edgeLineMat.opacity = 0.32 * lidAlpha * shellScale;
 
     frontLid.visible = lidAlpha > 0.02;
     frontLidEdges.visible = lidAlpha > 0.02;

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { FLOOR_SPACING, PORTFOLIO_PIECES } from './portfolioData';
+import { createRainforestAtrium } from './rainforestAtrium';
 import {
   createBronzeRoughnessTexture,
   createDustSpriteTexture,
@@ -31,24 +32,24 @@ function createTallGoldenSkyTexture(): THREE.CanvasTexture {
   const ctx = canvas.getContext('2d')!;
 
   const grad = ctx.createLinearGradient(0, 0, 0, h);
-  grad.addColorStop(0.0, '#3a291f');
-  grad.addColorStop(0.12, '#b8763e');
-  grad.addColorStop(0.28, '#f0ba6e');
-  grad.addColorStop(0.46, '#d98f4a');
-  grad.addColorStop(0.68, '#93552d');
-  grad.addColorStop(0.86, '#4d2b19');
-  grad.addColorStop(1.0, '#1e130d');
+  grad.addColorStop(0.0, '#2a2a2a');
+  grad.addColorStop(0.14, '#6e6456');
+  grad.addColorStop(0.32, '#ba9968');
+  grad.addColorStop(0.5, '#7e7d74');
+  grad.addColorStop(0.72, '#4a534c');
+  grad.addColorStop(0.9, '#27312c');
+  grad.addColorStop(1.0, '#161b18');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, w, h);
 
   for (let i = 0; i < 7; i++) {
     const sy = h * (0.08 + i * 0.13);
     const sx = w * (0.32 + (i % 2) * 0.3);
-    const alpha = Math.max(0.16, 0.56 - i * 0.05);
-    const sun = ctx.createRadialGradient(sx, sy, 12, sx, sy, w * 0.56);
-    sun.addColorStop(0, `rgba(255, 240, 200, ${alpha})`);
-    sun.addColorStop(0.45, `rgba(255, 186, 102, ${alpha * 0.4})`);
-    sun.addColorStop(1, 'rgba(255, 186, 102, 0)');
+    const alpha = Math.max(0.14, 0.44 - i * 0.04);
+    const sun = ctx.createRadialGradient(sx, sy, 12, sx, sy, w * 0.62);
+    sun.addColorStop(0, `rgba(255, 232, 192, ${alpha})`);
+    sun.addColorStop(0.45, `rgba(218, 178, 126, ${alpha * 0.38})`);
+    sun.addColorStop(1, 'rgba(180, 170, 150, 0)');
     ctx.fillStyle = sun;
     ctx.fillRect(0, 0, w, h);
   }
@@ -208,13 +209,16 @@ export function createTowerHouse(
   const shaftHeight = topY - bottomY;
   const shaftMidY = (topY + bottomY) / 2;
 
-  // 1. Tall Golden-Hour Exterior Sky Backdrop behind the hanging garden shaft
+  // 1. Tall Misty Golden-Hour Sky Backdrop & Exterior Glass-Bay Rainforest Landscape
   const gardenSky = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(34, shaftHeight + 36)),
+    trackGeo(new THREE.PlaneGeometry(68, shaftHeight + 48)),
     skyMat,
   );
-  gardenSky.position.set(0, shaftMidY, -9.2);
+  gardenSky.position.set(0, shaftMidY, -28.5);
   root.add(gardenSky);
+
+  const rainforestAtrium = createRainforestAtrium(agedBronzeMat);
+  root.add(rainforestAtrium.root);
 
   // 2. Four Continuous Tower Columns (rear marble recessed cleanly behind curved wrap + front bronze)
   const rearMarbleCols: [number, number][] = [
@@ -320,10 +324,12 @@ export function createTowerHouse(
 
   let collarIdx = 0;
   let stringIdx = 0;
+  let balconyIdx = 0;
 
   for (let s = 0; s < totalStories; s++) {
     const storyY = -s * storySpacing;
     const deckY = storyY - 1.46;
+    const isWorkHall = s > 0 && s % storiesPerFloor === 0;
 
     for (const [cx, cz] of allCols) {
       dummy.position.set(cx, storyY + 2.8, cz);
@@ -341,24 +347,32 @@ export function createTowerHouse(
     dummy.updateMatrix();
     wallStringInst.setMatrixAt(stringIdx++, dummy.matrix);
 
-    // Back marble balcony, parapet & bronze coping
-    dummy.position.set(0, deckY, -3.95);
-    dummy.updateMatrix();
-    backBalconyInst.setMatrixAt(s, dummy.matrix);
+    // Intermediate stories & Gate keep balconies/crossbeams; Work Halls keep a clean full-level wrap screen
+    if (!isWorkHall) {
+      dummy.position.set(0, deckY, -3.95);
+      dummy.updateMatrix();
+      backBalconyInst.setMatrixAt(balconyIdx, dummy.matrix);
 
-    dummy.position.set(0, deckY + 0.36, -4.55);
-    dummy.updateMatrix();
-    parapetInst.setMatrixAt(s, dummy.matrix);
+      dummy.position.set(0, deckY + 0.36, -4.55);
+      dummy.updateMatrix();
+      parapetInst.setMatrixAt(balconyIdx, dummy.matrix);
 
-    dummy.position.set(0, deckY + 0.67, -4.55);
-    dummy.updateMatrix();
-    parapetCapInst.setMatrixAt(s, dummy.matrix);
+      dummy.position.set(0, deckY + 0.67, -4.55);
+      dummy.updateMatrix();
+      parapetCapInst.setMatrixAt(balconyIdx, dummy.matrix);
 
-    // Overhead bronze cross beam framing the colonnade
-    dummy.position.set(0, storyY + 3.05, -3.5);
-    dummy.updateMatrix();
-    crossBeamInst.setMatrixAt(s, dummy.matrix);
+      dummy.position.set(0, storyY + 3.05, -3.5);
+      dummy.updateMatrix();
+      crossBeamInst.setMatrixAt(balconyIdx, dummy.matrix);
+
+      balconyIdx++;
+    }
   }
+
+  backBalconyInst.count = balconyIdx;
+  parapetInst.count = balconyIdx;
+  parapetCapInst.count = balconyIdx;
+  crossBeamInst.count = balconyIdx;
 
   for (const inst of [
     collarInst,
@@ -420,16 +434,16 @@ export function createTowerHouse(
   const contactGeo = trackGeo(new THREE.PlaneGeometry(2.1, 1.25));
   contactGeo.rotateX(-Math.PI / 2);
 
-  // Curved dark marble theatre alcoves & bronze crown/plinth trims in each destination hall (Levels I..VI)
+  // Curved dark marble theatre alcoves spanning the full level floor-to-ceiling (Levels I..VI)
   const wrapCurve = createHallWrapCurve();
   const curvedBackWallGeo = trackGeo(
-    createCurvedRibbonGeometry(wrapCurve, 3.88, 0.685, 0.0, 64),
+    createCurvedRibbonGeometry(wrapCurve, 6.45, 0.55, 0.0, 88),
   );
   const curvedCrownGeo = trackGeo(
-    createCurvedRibbonGeometry(wrapCurve, 0.14, 2.66, 0.06, 64),
+    createCurvedRibbonGeometry(wrapCurve, 0.18, 3.76, 0.06, 72),
   );
   const curvedPlinthGeo = trackGeo(
-    createCurvedRibbonGeometry(wrapCurve, 0.16, -1.30, 0.06, 64),
+    createCurvedRibbonGeometry(wrapCurve, 0.18, -2.65, 0.06, 72),
   );
 
   for (let i = 1; i < totalFloors; i++) {
@@ -454,7 +468,7 @@ export function createTowerHouse(
     contact.position.set(0, deckY + 0.108, 0);
     root.add(contact);
 
-    // Curved dark veined marble screen backing wrapping from back wall around both sides
+    // Curved dark veined marble screen backing wrapping seamlessly across full level height
     const curvedWall = new THREE.Mesh(curvedBackWallGeo, darkMarbleMat);
     curvedWall.position.y = floorY;
     curvedWall.receiveShadow = true;
@@ -680,6 +694,8 @@ export function createTowerHouse(
         activeReflector.visible = activeFloorY < -0.5;
       }
 
+      rainforestAtrium.update(elapsed, delta, cameraY);
+
       const speedNorm = Math.min(1, Math.abs(travelVelY) / 38);
 
       const attr = dustGeo.attributes.position as THREE.BufferAttribute;
@@ -724,6 +740,7 @@ export function createTowerHouse(
       if (activeReflector) {
         activeReflector.dispose();
       }
+      rainforestAtrium.dispose();
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
       textures.forEach((t) => t.dispose());

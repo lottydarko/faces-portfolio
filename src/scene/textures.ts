@@ -39,6 +39,12 @@ export interface PbrTextureSet {
   roughnessMap: THREE.Texture;
 }
 
+export interface PaperPrintTextureSet {
+  bumpMap: THREE.Texture;
+  roughnessMap: THREE.Texture;
+  aoMap: THREE.Texture;
+}
+
 // Optional live hydration hook: when hortus-texture-pack.zip assets populate TEXTURE_PACK_SLOTS,
 // this swaps real PBR maps onto the material without touching geometry.
 export function hydrateTextureSlot(
@@ -315,6 +321,85 @@ export function createThousandWaysCoverCanvas(): HTMLCanvasElement {
   return c;
 }
 
+export function createPrintPaperTextures(maxAnisotropy: number): PaperPrintTextureSet {
+  const size = 512;
+  const bCanvas = document.createElement('canvas');
+  bCanvas.width = size;
+  bCanvas.height = size;
+  const bCtx = bCanvas.getContext('2d')!;
+
+  const rCanvas = document.createElement('canvas');
+  rCanvas.width = size;
+  rCanvas.height = size;
+  const rCtx = rCanvas.getContext('2d')!;
+
+  const aoCanvas = document.createElement('canvas');
+  aoCanvas.width = size;
+  aoCanvas.height = size;
+  const aoCtx = aoCanvas.getContext('2d')!;
+
+  const bImg = bCtx.createImageData(size, size);
+  const rImg = rCtx.createImageData(size, size);
+  const bd = bImg.data;
+  const rd = rImg.data;
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      // Subtle silk-coated litho print fiber + micro-tooth
+      const weaveX = Math.sin(x * 0.85) * 0.5 + 0.5;
+      const weaveY = Math.sin(y * 0.85) * 0.5 + 0.5;
+      const tooth = hash2(x * 1.3, y * 1.7);
+      const fiber = fbm(x * 0.08, y * 0.08, 3);
+      const idx = (y * size + x) * 4;
+
+      const bump = Math.floor(114 + (weaveX * 0.35 + weaveY * 0.35 + tooth * 0.3) * 32);
+      bd[idx] = bump;
+      bd[idx + 1] = bump;
+      bd[idx + 2] = bump;
+      bd[idx + 3] = 255;
+
+      const rough = Math.floor(94 + fiber * 42 + tooth * 24);
+      rd[idx] = rough;
+      rd[idx + 1] = rough;
+      rd[idx + 2] = rough;
+      rd[idx + 3] = 255;
+    }
+  }
+  bCtx.putImageData(bImg, 0, 0);
+  rCtx.putImageData(rImg, 0, 0);
+
+  // Crisp subtle edge ambient occlusion framing the recessed booklet/poster perimeter
+  aoCtx.fillStyle = '#ffffff';
+  aoCtx.fillRect(0, 0, size, size);
+  const edgeGrad = aoCtx.createRadialGradient(
+    size * 0.5,
+    size * 0.5,
+    size * 0.34,
+    size * 0.5,
+    size * 0.5,
+    size * 0.72,
+  );
+  edgeGrad.addColorStop(0, 'rgba(255,255,255,0)');
+  edgeGrad.addColorStop(0.72, 'rgba(195,186,174,0.22)');
+  edgeGrad.addColorStop(1, 'rgba(115,105,94,0.52)');
+  aoCtx.fillStyle = edgeGrad;
+  aoCtx.fillRect(0, 0, size, size);
+
+  const mk = (c: HTMLCanvasElement) => {
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = THREE.ClampToEdgeWrapping;
+    t.wrapT = THREE.ClampToEdgeWrapping;
+    t.anisotropy = maxAnisotropy;
+    return t;
+  };
+
+  return {
+    bumpMap: mk(bCanvas),
+    roughnessMap: mk(rCanvas),
+    aoMap: mk(aoCanvas),
+  };
+}
+
 export function createDiscSurfaceTexture(maxAnisotropy: number): THREE.CanvasTexture {
   const size = 1024;
   const canvas = document.createElement('canvas');
@@ -324,44 +409,191 @@ export function createDiscSurfaceTexture(maxAnisotropy: number): THREE.CanvasTex
   const cx = size / 2;
   const cy = size / 2;
 
-  ctx.fillStyle = '#d4d6da';
+  // Photoreal silver-aluminum reflective substrate
+  ctx.fillStyle = '#cfd4dc';
   ctx.fillRect(0, 0, size, size);
 
-  const wedges = 24;
-  for (let i = 0; i < wedges; i++) {
-    const a0 = (i / wedges) * Math.PI * 2;
-    const a1 = ((i + 1) / wedges) * Math.PI * 2;
-    const hue = (i * 42) % 360;
-    const sat = i % 2 === 0 ? 55 : 22;
-    const light = i % 3 === 0 ? 84 : 74;
+  const img = ctx.createImageData(size, size);
+  const d = img.data;
 
-    ctx.beginPath();
-    ctx.moveTo(cx, cy);
-    ctx.arc(cx, cy, size * 0.52, a0, a1);
-    ctx.closePath();
+  for (let y = 0; y < size; y++) {
+    const dy = (y - cy) / (size * 0.5);
+    for (let x = 0; x < size; x++) {
+      const dx = (x - cx) / (size * 0.5);
+      const r = Math.hypot(dx, dy);
+      const theta = Math.atan2(dy, dx);
 
-    const grad = ctx.createRadialGradient(cx, cy, size * 0.16, cx, cy, size * 0.5);
-    grad.addColorStop(0, '#cfd2d8');
-    grad.addColorStop(0.45, `hsla(${hue}, ${sat}%, ${light}%, 0.92)`);
-    grad.addColorStop(0.85, `hsla(${(hue + 55) % 360}, ${sat + 10}%, ${light - 4}%, 0.95)`);
-    grad.addColorStop(1, '#dfe1e6');
-    ctx.fillStyle = grad;
-    ctx.fill();
+      // Anisotropic radial specular blades (authentic pressed optical CD sheen)
+      const bladeA = Math.pow(Math.abs(Math.cos(theta * 2 - 0.55)), 5.0);
+      const bladeB = Math.pow(Math.abs(Math.sin(theta * 2 + 0.35)), 8.0) * 0.55;
+      const microTrack = Math.sin(r * 460) * 0.045 + Math.sin(r * 130) * 0.025;
+
+      // Subtle cool diffraction tint locked near specular blades (never loud matte wedges)
+      const spec = bladeA + bladeB;
+      const prism = Math.sin(theta * 4 + r * 9.0) * spec * 18;
+
+      let base = 196 + spec * 54 + microTrack * 45;
+      // Inner mirror band & outer edge bevel darkening
+      if (r < 0.385) base -= 14;
+      if (r > 0.965) base -= (r - 0.965) * 900;
+
+      const idx = (y * size + x) * 4;
+      d[idx] = Math.min(255, Math.max(95, base + prism * 0.7));
+      d[idx + 1] = Math.min(255, Math.max(95, base + 2 + prism * 0.15));
+      d[idx + 2] = Math.min(255, Math.max(100, base + 7 - prism * 0.65));
+      d[idx + 3] = 255;
+    }
   }
+  ctx.putImageData(img, 0, 0);
 
-  for (let r = size * 0.19; r < size * 0.49; r += 4) {
-    ctx.strokeStyle = r % 12 === 0 ? 'rgba(255,255,255,0.28)' : 'rgba(40,48,60,0.08)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.stroke();
-  }
+  // Subtle mirror-band ring separation & outer disc bevel line
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(cx, cy, size * 0.194, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(70, 76, 86, 0.32)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(cx, cy, size * 0.492, 0, Math.PI * 2);
+  ctx.stroke();
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = maxAnisotropy;
   tex.needsUpdate = true;
   return tex;
+}
+
+export function createDiscMicroTextures(maxAnisotropy: number): {
+  bumpMap: THREE.CanvasTexture;
+  roughnessMap: THREE.CanvasTexture;
+} {
+  const size = 512;
+  const bCanvas = document.createElement('canvas');
+  bCanvas.width = size;
+  bCanvas.height = size;
+  const bCtx = bCanvas.getContext('2d')!;
+
+  const rCanvas = document.createElement('canvas');
+  rCanvas.width = size;
+  rCanvas.height = size;
+  const rCtx = rCanvas.getContext('2d')!;
+
+  const bImg = bCtx.createImageData(size, size);
+  const rImg = rCtx.createImageData(size, size);
+  const bd = bImg.data;
+  const rd = rImg.data;
+  const half = size * 0.5;
+
+  for (let y = 0; y < size; y++) {
+    const dy = (y - half) / half;
+    for (let x = 0; x < size; x++) {
+      const dx = (x - half) / half;
+      const r = Math.hypot(dx, dy);
+      const groove = Math.sin(r * 520) * 0.5 + 0.5;
+      const trackBand = Math.sin(r * 68) * 0.5 + 0.5;
+      const idx = (y * size + x) * 4;
+
+      const bumpVal = Math.floor(110 + groove * 36);
+      bd[idx] = bumpVal;
+      bd[idx + 1] = bumpVal;
+      bd[idx + 2] = bumpVal;
+      bd[idx + 3] = 255;
+
+      // Mirror band smoother, pit zone subtly satin-microgrooved
+      const roughVal = Math.floor((r < 0.39 ? 16 : 28) + groove * 16 + trackBand * 12);
+      rd[idx] = roughVal;
+      rd[idx + 1] = roughVal;
+      rd[idx + 2] = roughVal;
+      rd[idx + 3] = 255;
+    }
+  }
+  bCtx.putImageData(bImg, 0, 0);
+  rCtx.putImageData(rImg, 0, 0);
+
+  const mk = (c: HTMLCanvasElement) => {
+    const t = new THREE.CanvasTexture(c);
+    t.anisotropy = maxAnisotropy;
+    return t;
+  };
+
+  return { bumpMap: mk(bCanvas), roughnessMap: mk(rCanvas) };
+}
+
+export function createTrayGrooveTextures(maxAnisotropy: number): PbrTextureSet {
+  const size = 512;
+  const cCanvas = document.createElement('canvas');
+  cCanvas.width = size;
+  cCanvas.height = size;
+  const cCtx = cCanvas.getContext('2d')!;
+
+  const bCanvas = document.createElement('canvas');
+  bCanvas.width = size;
+  bCanvas.height = size;
+  const bCtx = bCanvas.getContext('2d')!;
+
+  const rCanvas = document.createElement('canvas');
+  rCanvas.width = size;
+  rCanvas.height = size;
+  const rCtx = rCanvas.getContext('2d')!;
+
+  const cImg = cCtx.createImageData(size, size);
+  const bImg = bCtx.createImageData(size, size);
+  const rImg = rCtx.createImageData(size, size);
+  const cd = cImg.data;
+  const bd = bImg.data;
+  const rd = rImg.data;
+  const half = size * 0.5;
+
+  for (let y = 0; y < size; y++) {
+    const dy = (y - half) / half;
+    for (let x = 0; x < size; x++) {
+      const dx = (x - half) / half;
+      const r = Math.hypot(dx, dy);
+      const stipple = hash2(x * 0.9, y * 0.9);
+      const inWell = r < 0.93;
+      const wellRim = Math.exp(-Math.pow((r - 0.93) / 0.032, 2));
+      const rib = inWell ? Math.sin(r * 160) * 0.5 + 0.5 : 0;
+
+      const idx = (y * size + x) * 4;
+      const lum = (inWell ? 18 + rib * 3 : 24 + stipple * 8) + wellRim * 14;
+      cd[idx] = lum + 2;
+      cd[idx + 1] = lum + 1;
+      cd[idx + 2] = lum;
+      cd[idx + 3] = 255;
+
+      const bump = inWell ? 112 + rib * 24 - wellRim * 45 : 136 + stipple * 28;
+      bd[idx] = bump;
+      bd[idx + 1] = bump;
+      bd[idx + 2] = bump;
+      bd[idx + 3] = 255;
+
+      // Satin-smooth inner well, micro-stippled matte outer corners
+      const rough = inWell ? 96 + rib * 20 : 158 + stipple * 34;
+      rd[idx] = rough;
+      rd[idx + 1] = rough;
+      rd[idx + 2] = rough;
+      rd[idx + 3] = 255;
+    }
+  }
+  cCtx.putImageData(cImg, 0, 0);
+  bCtx.putImageData(bImg, 0, 0);
+  rCtx.putImageData(rImg, 0, 0);
+
+  const mk = (c: HTMLCanvasElement, isColor: boolean) => {
+    const t = new THREE.CanvasTexture(c);
+    if (isColor) t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = maxAnisotropy;
+    return t;
+  };
+
+  return {
+    colorMap: mk(cCanvas, true),
+    bumpMap: mk(bCanvas, false),
+    roughnessMap: mk(rCanvas, false),
+  };
 }
 
 export function createDiscLabelTexture(
@@ -570,7 +802,7 @@ export function createLeatherTextures(
   maxAnisotropy: number,
   variant: 'Leather030' | 'Leather037' = 'Leather030',
 ): PbrTextureSet {
-  const size = 256;
+  const size = 512;
   const cCanvas = document.createElement('canvas');
   cCanvas.width = size;
   cCanvas.height = size;
@@ -596,26 +828,32 @@ export function createLeatherTextures(
   const isEspresso = variant === 'Leather030';
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      const grain = fbm(x * 0.24, y * 0.24, 3);
-      const cell = Math.abs(Math.sin(x * 0.55 + grain * 4) * Math.cos(y * 0.55 + grain * 4));
+      const grain = fbm(x * 0.14, y * 0.14, 4);
+      const cell = Math.pow(
+        Math.abs(Math.sin(x * 0.34 + grain * 5.2) * Math.cos(y * 0.34 + grain * 5.2)),
+        0.72,
+      );
+      const crease = smoothNoise(x * 0.045, y * 0.045);
       const idx = (y * size + x) * 4;
 
-      const baseR = isEspresso ? 38 : 66;
-      const baseG = isEspresso ? 24 : 38;
-      const baseB = isEspresso ? 17 : 22;
+      const baseR = isEspresso ? 30 : 48;
+      const baseG = isEspresso ? 19 : 28;
+      const baseB = isEspresso ? 13 : 17;
 
-      cd[idx] = Math.min(255, baseR + grain * 24 + cell * 14);
-      cd[idx + 1] = Math.min(255, baseG + grain * 16 + cell * 9);
-      cd[idx + 2] = Math.min(255, baseB + grain * 11 + cell * 6);
+      const shade = grain * 18 + cell * 18 + crease * 8;
+      cd[idx] = Math.min(255, baseR + shade * 1.15);
+      cd[idx + 1] = Math.min(255, baseG + shade * 0.78);
+      cd[idx + 2] = Math.min(255, baseB + shade * 0.52);
       cd[idx + 3] = 255;
 
-      const roughVal = Math.floor(145 + (1 - cell) * 58);
+      // Pebble tops catch subtle wax sheen, creases stay deep & velvety
+      const roughVal = Math.floor(118 + (1 - cell) * 76 + (1 - crease) * 20);
       rd[idx] = roughVal;
       rd[idx + 1] = roughVal;
       rd[idx + 2] = roughVal;
       rd[idx + 3] = 255;
 
-      const bumpVal = Math.floor(96 + cell * 125);
+      const bumpVal = Math.floor(72 + cell * 148 + crease * 24);
       bd[idx] = bumpVal;
       bd[idx + 1] = bumpVal;
       bd[idx + 2] = bumpVal;

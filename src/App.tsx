@@ -42,6 +42,8 @@ export default function App() {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const labelRef = useRef<HTMLDivElement | null>(null);
+  const titleRef = useRef<HTMLHeadingElement | null>(null);
+  const subInfoRef = useRef<HTMLParagraphElement | null>(null);
   const levelWrapperRef = useRef<HTMLDivElement | null>(null);
   const levelTextRef = useRef<HTMLSpanElement | null>(null);
   const levelTicksRef = useRef<HTMLDivElement | null>(null);
@@ -83,7 +85,7 @@ export default function App() {
     const scene = new THREE.Scene();
     const bgColor = new THREE.Color(0x1b1510);
     scene.background = bgColor;
-    scene.fog = new THREE.FogExp2(0x1b1510, 0.023);
+    scene.fog = new THREE.FogExp2(0x1b1510, 0.017);
 
     const baseFov = 42;
     const camera = new THREE.PerspectiveCamera(baseFov, width / height, 0.04, 88);
@@ -114,11 +116,16 @@ export default function App() {
     scene.add(sunKeyLight);
     scene.add(sunKeyLight.target);
 
-    const rimLight = new THREE.DirectionalLight(0xff9c4e, 1.45);
+    const rimLight = new THREE.DirectionalLight(0xff9c4e, 1.5);
     rimLight.position.set(3.8, 3.2, -4.4);
     scene.add(rimLight);
 
-    const frontFillLight = new THREE.DirectionalLight(0xffe8ca, 0.28);
+    const sideKickerLight = new THREE.DirectionalLight(0xdde6f2, 0.92);
+    sideKickerLight.position.set(5.2, 1.3, 2.2);
+    scene.add(sideKickerLight);
+    scene.add(sideKickerLight.target);
+
+    const frontFillLight = new THREE.DirectionalLight(0xffe8ca, 0.22);
     frontFillLight.position.set(-2.8, 2.2, 4.6);
     scene.add(frontFillLight);
 
@@ -214,9 +221,10 @@ export default function App() {
     let lastFov = baseFov;
     let lastRenderedLevel = -1;
 
-    // Idle transparency state (package ghosts after ~1.25s without hover/touch/click/scroll)
+    // Idle transparency state (package ghosts after ~1.25s; title + sub info fade out after ~2.2s)
     let lastInteractionTime = -10;
     let ghostFade = 0;
+    let labelIdleFade = 1;
     let wakeRequested = false;
     let prevCurrentFloor = 0;
     let hasPointerMoved = false;
@@ -571,7 +579,10 @@ export default function App() {
       sunKeyLight.intensity =
         2.65 + visualSpeed * (travelDir > 0 ? 0.65 : 0.42);
       rimLight.position.set(3.8, towerY + 3.2, -4.4);
-      rimLight.intensity = 1.45 + visualSpeed * 0.48;
+      rimLight.intensity = 1.5 + visualSpeed * 0.48;
+      sideKickerLight.position.set(5.2, towerY + 1.3, 2.2);
+      sideKickerLight.target.position.set(0, towerY, 0);
+      sideKickerLight.target.updateMatrixWorld();
       frontFillLight.position.set(-2.8, towerY + 2.2, 4.6);
 
       // Update 3D Gate, Tower House, and Back-Wall Projection
@@ -654,13 +665,29 @@ export default function App() {
         }
       }
 
-      // Concise museum label: Title — Format, Year
-      if (labelRef.current) {
-        const labelText = `${activePiece.title} — ${activePiece.format}, ${activePiece.year}`;
-        if (labelRef.current.textContent !== labelText) {
-          labelRef.current.textContent = labelText;
+      // Title text & Sub Info: crisp on arrival / wake, smoothly fades out on all halls after ~2.2s idle
+      const idleDuration = elapsed - lastInteractionTime;
+      const labelIdleTarget =
+        !isTransitioning && currentFloor >= 1 && idleDuration >= 2.2 ? 0 : 1;
+      const labelLambda = labelIdleTarget > labelIdleFade ? 7.5 : 2.1;
+      labelIdleFade = THREE.MathUtils.damp(
+        labelIdleFade,
+        labelIdleTarget,
+        labelLambda,
+        delta,
+      );
+      if (Math.abs(labelIdleFade - labelIdleTarget) < 0.002) {
+        labelIdleFade = labelIdleTarget;
+      }
+
+      if (labelRef.current && titleRef.current && subInfoRef.current) {
+        if (titleRef.current.textContent !== activePiece.title) {
+          titleRef.current.textContent = activePiece.title;
         }
-        labelRef.current.style.opacity = arrivalFade.toFixed(3);
+        if (subInfoRef.current.textContent !== activePiece.subInfo) {
+          subInfoRef.current.textContent = activePiece.subInfo;
+        }
+        labelRef.current.style.opacity = (arrivalFade * labelIdleFade).toFixed(3);
       }
 
       if (isSoftwareGl) {
@@ -732,8 +759,24 @@ export default function App() {
 
       <div
         ref={labelRef}
-        className="font-roman pointer-events-none fixed bottom-7 left-1/2 z-30 -translate-x-1/2 whitespace-nowrap text-xs tracking-[0.26em] text-[#efe4d0]/85 opacity-0 sm:text-[13px]"
-      />
+        className="pointer-events-none fixed bottom-7 left-7 z-30 flex max-w-[82vw] flex-col opacity-0 sm:bottom-8 sm:left-9"
+      >
+        <div className="mb-2 h-px w-8 bg-[#c9a165]/75" />
+        <h2
+          ref={titleRef}
+          className="font-roman text-base tracking-[0.22em] text-[#f7ecda] uppercase sm:text-[21px]"
+          style={{
+            textShadow: '0 2px 14px rgba(0,0,0,0.94), 0 1px 3px rgba(0,0,0,0.98)',
+          }}
+        />
+        <p
+          ref={subInfoRef}
+          className="font-label mt-1 text-[10px] font-medium tracking-[0.26em] text-[#d6b17b] uppercase sm:text-[11px]"
+          style={{
+            textShadow: '0 1px 10px rgba(0,0,0,0.94), 0 1px 2px rgba(0,0,0,0.98)',
+          }}
+        />
+      </div>
     </main>
   );
 }

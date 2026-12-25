@@ -6,6 +6,7 @@ import {
   createBronzeRoughnessTexture,
   createLeatherTextures,
   createPieceArtworkTexture,
+  createPrintPaperTextures,
   createStickerTexture,
   hydrateTextureSlot,
 } from './textures';
@@ -46,11 +47,15 @@ export function createFramedPoster(
 
   const backlinerTex = createBacklinerTexture(maxAnisotropy);
   const bronzeRough = createBronzeRoughnessTexture(maxAnisotropy);
+  const paperMaps = createPrintPaperTextures(maxAnisotropy);
   const stickerTex = piece.sticker ? createStickerTexture(piece.sticker, maxAnisotropy) : null;
   const leatherMaps = createLeatherTextures(maxAnisotropy, 'Leather037');
   textures.push(
     backlinerTex,
     bronzeRough,
+    paperMaps.bumpMap,
+    paperMaps.roughnessMap,
+    paperMaps.aoMap,
     leatherMaps.colorMap,
     leatherMaps.bumpMap,
     leatherMaps.roughnessMap,
@@ -69,47 +74,51 @@ export function createFramedPoster(
     new THREE.MeshPhysicalMaterial({
       color: 0xb08d57,
       metalness: 1.0,
-      roughness: 0.28,
+      roughness: 0.24,
       roughnessMap: bronzeRough,
-      anisotropy: 0.65,
-      envMapIntensity: 1.5,
+      anisotropy: 0.72,
+      clearcoat: 0.18,
+      clearcoatRoughness: 0.26,
+      envMapIntensity: 1.65,
     }),
   );
   hydrateTextureSlot(bronzeFrameMat, 'Metal008', [2, 2], maxAnisotropy);
 
   const ebonyMatMat = trackMat(
-    new THREE.MeshStandardMaterial({
+    new THREE.MeshPhysicalMaterial({
       map: leatherMaps.colorMap,
       bumpMap: leatherMaps.bumpMap,
-      bumpScale: 0.01,
+      bumpScale: 0.016,
       roughnessMap: leatherMaps.roughnessMap,
-      roughness: 0.74,
+      roughness: 0.7,
       metalness: 0.04,
-      envMapIntensity: 0.78,
+      clearcoat: 0.12,
+      clearcoatRoughness: 0.5,
+      envMapIntensity: 0.86,
     }),
   );
   hydrateTextureSlot(ebonyMatMat, 'Leather037', [3, 3], maxAnisotropy);
 
   const glassMat = trackMat(
     new THREE.MeshPhysicalMaterial({
-      color: 0xffffff,
+      color: 0xeaf0f7,
       metalness: 0.02,
-      roughness: 0.18,
+      roughness: 0.06,
       ior: 1.54,
       transparent: true,
-      opacity: 0.075,
-      clearcoat: 0.3,
-      clearcoatRoughness: 0.28,
-      envMapIntensity: 0.55,
+      opacity: 0.042,
+      clearcoat: 0.85,
+      clearcoatRoughness: 0.06,
+      envMapIntensity: 1.25,
       depthWrite: false,
     }),
   );
 
   const edgeLineMat = trackMat(
     new THREE.LineBasicMaterial({
-      color: 0xf4dfb9,
+      color: 0xefdcb9,
       transparent: true,
-      opacity: 0.38,
+      opacity: 0.3,
     }),
   );
 
@@ -159,7 +168,7 @@ export function createFramedPoster(
   rearPlaque.position.set(0, 0.12, -0.042);
   root.add(rearPlaque);
 
-  // 3. Recessed matte museum mat border behind glass
+  // 3. Recessed matte museum mat border + inner stepped bronze fillet lip around artwork
   const matBoard = new THREE.Mesh(
     trackGeo(new THREE.PlaneGeometry(frameW - railThick * 2, frameH - railThick * 2)),
     ebonyMatMat,
@@ -167,19 +176,46 @@ export function createFramedPoster(
   matBoard.position.set(0, 0, -0.005);
   root.add(matBoard);
 
-  // 4. Film poster print plane (facing +Z)
+  const filletThick = 0.016;
+  const filletDepth = 0.014;
+  const filletTopBotGeo = trackGeo(
+    new THREE.BoxGeometry(posterW + filletThick * 2, filletThick, filletDepth),
+  );
+  const filletSideGeo = trackGeo(
+    new THREE.BoxGeometry(filletThick, posterH, filletDepth),
+  );
+  const filletTop = new THREE.Mesh(filletTopBotGeo, bronzeFrameMat);
+  filletTop.position.set(0, posterH / 2 + filletThick / 2, 0.006);
+  root.add(filletTop);
+  const filletBot = new THREE.Mesh(filletTopBotGeo, bronzeFrameMat);
+  filletBot.position.set(0, -posterH / 2 - filletThick / 2, 0.006);
+  root.add(filletBot);
+  const filletL = new THREE.Mesh(filletSideGeo, bronzeFrameMat);
+  filletL.position.set(-posterW / 2 - filletThick / 2, 0, 0.006);
+  root.add(filletL);
+  const filletR = new THREE.Mesh(filletSideGeo, bronzeFrameMat);
+  filletR.position.set(posterW / 2 + filletThick / 2, 0, 0.006);
+  root.add(filletR);
+
+  // 4. Film poster print plane (facing +Z) on fine-art satin archival stock with subtle edge AO
   const posterMat = trackMat(
-    new THREE.MeshStandardMaterial({
+    new THREE.MeshPhysicalMaterial({
       map: coverTexture,
-      roughness: 0.8,
+      bumpMap: paperMaps.bumpMap,
+      bumpScale: 0.0038,
+      roughnessMap: paperMaps.roughnessMap,
+      aoMap: paperMaps.aoMap,
+      aoMapIntensity: 0.34,
+      roughness: 0.48,
       metalness: 0.0,
-      envMapIntensity: 0.22,
+      clearcoat: 0.14,
+      clearcoatRoughness: 0.42,
+      envMapIntensity: 0.36,
     }),
   );
-  const coverMesh = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(posterW, posterH)),
-    posterMat,
-  );
+  const posterGeo = trackGeo(new THREE.PlaneGeometry(posterW, posterH));
+  posterGeo.setAttribute('uv2', posterGeo.attributes.uv);
+  const coverMesh = new THREE.Mesh(posterGeo, posterMat);
   coverMesh.position.set(0, 0, 0.008);
   coverMesh.castShadow = true;
   coverMesh.receiveShadow = true;
@@ -244,8 +280,8 @@ export function createFramedPoster(
       m.depthWrite = g < 0.08;
     }
 
-    glassMat.opacity = 0.075 * lidAlpha * shellScale;
-    edgeLineMat.opacity = 0.38 * lidAlpha * shellScale;
+    glassMat.opacity = 0.042 * lidAlpha * shellScale;
+    edgeLineMat.opacity = 0.3 * lidAlpha * shellScale;
     frontGlass.visible = lidAlpha > 0.02;
     frameEdges.visible = lidAlpha > 0.02;
     if (stickerMesh) stickerMesh.visible = lidAlpha > 0.02;

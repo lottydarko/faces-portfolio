@@ -18,13 +18,15 @@ export interface WallProjectionRig {
 export function createHallWrapCurve(): THREE.CatmullRomCurve3 {
   return new THREE.CatmullRomCurve3(
     [
+      new THREE.Vector3(-4.74, 0, 2.85),
       new THREE.Vector3(-4.68, 0, 0.45),
-      new THREE.Vector3(-4.56, 0, -1.75),
-      new THREE.Vector3(-3.32, 0, -3.45),
-      new THREE.Vector3(0.0, 0, -3.62),
-      new THREE.Vector3(3.32, 0, -3.45),
-      new THREE.Vector3(4.56, 0, -1.75),
+      new THREE.Vector3(-4.54, 0, -1.8),
+      new THREE.Vector3(-3.35, 0, -3.48),
+      new THREE.Vector3(0.0, 0, -3.66),
+      new THREE.Vector3(3.35, 0, -3.48),
+      new THREE.Vector3(4.54, 0, -1.8),
       new THREE.Vector3(4.68, 0, 0.45),
+      new THREE.Vector3(4.74, 0, 2.85),
     ],
     false,
     'catmullrom',
@@ -37,7 +39,7 @@ export function createCurvedRibbonGeometry(
   height: number,
   centerY: number,
   normalOffset: number,
-  segments = 76,
+  segments = 88,
 ): THREE.BufferGeometry {
   const positions: number[] = [];
   const normals: number[] = [];
@@ -99,7 +101,7 @@ export function createWallProjection(
 
   const { colorMap: marbleTex, roughnessMap: marbleRough } =
     createMarbleTextures(maxAnisotropy);
-  marbleTex.repeat.set(3.2, 1.0);
+  marbleTex.repeat.set(3.6, 1.4);
 
   // Offscreen <video> playing real uploaded MP4 files per hall
   const video = document.createElement('video');
@@ -121,7 +123,7 @@ export function createWallProjection(
   const hCtx = haloCanvas.getContext('2d')!;
   const haloGrad = hCtx.createRadialGradient(128, 128, 44, 128, 128, 126);
   haloGrad.addColorStop(0, 'rgba(255, 218, 168, 0.04)');
-  haloGrad.addColorStop(0.68, 'rgba(232, 174, 102, 0.09)');
+  haloGrad.addColorStop(0.68, 'rgba(232, 174, 102, 0.08)');
   haloGrad.addColorStop(1, 'rgba(232, 174, 102, 0)');
   hCtx.fillStyle = haloGrad;
   hCtx.fillRect(0, 0, 256, 256);
@@ -129,11 +131,12 @@ export function createWallProjection(
   haloTexture.colorSpace = THREE.SRGBColorSpace;
 
   const wrapCurve = createHallWrapCurve();
-  const wallH = 3.84;
-  const screenCenterY = 0.685;
+  // Fill the entire visible hall height from below floor deck up past ceiling soffit
+  const wallH = 6.35;
+  const screenCenterY = 0.55;
 
   // Curved cyclorama screen wrapping smoothly from left side wall -> back wall -> right side wall
-  const projGeo = createCurvedRibbonGeometry(wrapCurve, wallH, screenCenterY, 0.08, 76);
+  const projGeo = createCurvedRibbonGeometry(wrapCurve, wallH, screenCenterY, 0.08, 92);
 
   const projMat = new THREE.ShaderMaterial({
     transparent: true,
@@ -162,25 +165,21 @@ export function createWallProjection(
       varying vec2 vUv;
 
       void main() {
-        // Gentle optical edge feather along top/bottom bronze trim & front-column side borders
-        float edgeX = smoothstep(0.0, 0.035, vUv.x) * smoothstep(1.0, 0.965, vUv.x);
-        float edgeY = smoothstep(0.0, 0.024, vUv.y) * smoothstep(1.0, 0.976, vUv.y);
-        vec2 centered = vUv - 0.5;
-        float sideSoft = 1.0 - smoothstep(0.32, 0.52, abs(centered.x)) * 0.16;
-        float mask = edgeX * edgeY * sideSoft;
+        // Minimal edge anti-aliasing so the projection fills the entire level edge-to-edge
+        float edgeX = smoothstep(0.0, 0.012, vUv.x) * smoothstep(1.0, 0.988, vUv.x);
+        float edgeY = smoothstep(0.0, 0.008, vUv.y) * smoothstep(1.0, 0.992, vUv.y);
+        float mask = edgeX * edgeY;
 
-        // Immersive curved theatre mapping:
-        // Keep central portrait/back-wall composition natural & undistorted while letting
-        // the wide wings bend naturally around the curved side walls.
+        // Immersive full-level curved theatre mapping:
+        // Map visible span cleanly across the curved back & side walls with natural wrap
         vec2 sampleUv = vUv;
         if (uVideoAspect < 1.0) {
-          // Portrait source (e.g. Faces 9:16): smoothly span the central horizon vertically
-          float ySpan = mix(1.0, uVideoAspect, 0.48);
+          // Portrait source (e.g. Faces 9:16): smoothly span full height & curved walls
+          float ySpan = mix(1.0, uVideoAspect, 0.42);
           sampleUv.y = (vUv.y - 0.5) * ySpan + 0.5;
         } else {
-          // Landscape source: slight gentle panoramic stretch across wings so heads/actors stay uncropped
-          float xEase = mix(vUv.x, smoothstep(0.0, 1.0, vUv.x), 0.12);
-          sampleUv.x = xEase;
+          // Landscape source: span across the visible atrium sweep smoothly so sides never clip dark
+          sampleUv.x = (vUv.x - 0.5) * 1.18 + 0.5;
         }
         sampleUv = clamp(sampleUv, 0.002, 0.998);
 
@@ -192,15 +191,16 @@ export function createWallProjection(
         vec3 videoCol = texture2D(uMap, sampleUv).rgb;
         vec3 cinemaCol = pow(max(videoCol, vec3(0.0)), vec3(1.02)) * 1.08;
 
-        // Projector-on-marble stone texture stronger at center back wall, softer on curved wings
-        vec3 marbleSample = texture2D(uMarble, vUv * vec2(3.2, 1.0) + vec2(0.1, 0.15)).rgb;
+        // Projector-on-marble stone texture stronger at center back wall, subtle on curved wings
+        vec2 centered = vUv - 0.5;
+        vec3 marbleSample = texture2D(uMarble, vUv * vec2(3.6, 1.4) + vec2(0.1, 0.15)).rgb;
         float stoneLuma = dot(marbleSample, vec3(0.299, 0.587, 0.114));
         float centerWeight = 1.0 - smoothstep(0.15, 0.48, abs(centered.x));
-        float grainStrength = mix(0.65, 1.0, centerWeight);
-        float stoneGrain = mix(0.84, 1.10, smoothstep(0.03, 0.22, stoneLuma) * grainStrength);
+        float grainStrength = mix(0.55, 1.0, centerWeight);
+        float stoneGrain = mix(0.86, 1.10, smoothstep(0.03, 0.22, stoneLuma) * grainStrength);
 
         vec3 projected = cinemaCol * stoneGrain * flicker;
-        float alpha = mask * uOpacity * 0.92;
+        float alpha = mask * uOpacity * 0.96;
 
         gl_FragColor = vec4(projected, alpha);
         #include <tonemapping_fragment>
@@ -213,7 +213,7 @@ export function createWallProjection(
   root.add(projMesh);
 
   // Subtle curved perimeter glow across back & sides
-  const haloGeo = createCurvedRibbonGeometry(wrapCurve, wallH + 0.4, screenCenterY, 0.055, 64);
+  const haloGeo = createCurvedRibbonGeometry(wrapCurve, wallH + 0.3, screenCenterY, 0.055, 64);
   const haloMat = new THREE.MeshBasicMaterial({
     map: haloTexture,
     transparent: true,

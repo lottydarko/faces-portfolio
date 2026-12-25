@@ -14,6 +14,7 @@ export interface PortfolioPiece {
   title: string;
   format: string;
   year: number;
+  subInfo: string;
   packageKind: PackageKind;
   sticker: StickerBrand | null; // Strictly only where work truly carries the studio/company logo
   coverUrl?: string;
@@ -36,6 +37,7 @@ export const PORTFOLIO_PIECES: PortfolioPiece[] = [
     title: 'Faces',
     format: 'Single',
     year: 2026,
+    subInfo: 'Single  ·  2026  ·  EMPIRE',
     packageKind: 'jewel-case',
     sticker: 'EMPIRE',
     coverUrl: COVER_SLOTS.faces,
@@ -53,8 +55,9 @@ export const PORTFOLIO_PIECES: PortfolioPiece[] = [
     title: 'Stuck in the Wind',
     format: 'Single',
     year: 2025,
+    subInfo: 'Single  ·  2025  ·  VEVO',
     packageKind: 'jewel-case',
-    sticker: 'Warner Bros.',
+    sticker: 'vevo',
     coverUrl: '/assets/covers/stuck-in-the-wind.jpg',
     videoUrl: VIDEO_SLOTS.stuckInTheWind,
     palette: {
@@ -70,6 +73,7 @@ export const PORTFOLIO_PIECES: PortfolioPiece[] = [
     title: 'Legacy Americano',
     format: 'Single',
     year: 2025,
+    subInfo: 'Single  ·  2025  ·  Official Release',
     packageKind: 'jewel-case',
     sticker: null, // No company logo invented
     coverUrl: COVER_SLOTS.legacyAmericanoSpotify ?? '/assets/covers/legacy-americano.jpg',
@@ -87,6 +91,7 @@ export const PORTFOLIO_PIECES: PortfolioPiece[] = [
     title: 'NINETY-NINE',
     format: 'Album',
     year: 2024,
+    subInfo: 'Album  ·  2024  ·  Studio Release',
     packageKind: 'jewel-case',
     sticker: null, // No company logo invented
     coverUrl: '/assets/covers/ninety-nine.jpg',
@@ -104,6 +109,7 @@ export const PORTFOLIO_PIECES: PortfolioPiece[] = [
     title: 'White Noise',
     format: 'Film',
     year: 2025,
+    subInfo: 'Film  ·  2025  ·  Kids In The Spotlight',
     packageKind: 'framed-poster',
     sticker: 'Kids In The Spotlight',
     coverUrl: '/assets/covers/white-noise.jpg',
@@ -122,6 +128,7 @@ export const PORTFOLIO_PIECES: PortfolioPiece[] = [
     title: 'Minimum Wage',
     format: 'Film',
     year: 2024,
+    subInfo: 'Film  ·  2024  ·  Warner Bros.',
     packageKind: 'framed-poster',
     sticker: 'Warner Bros.',
     videoUrl: VIDEO_SLOTS.minimumWage ?? undefined,
